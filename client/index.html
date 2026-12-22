@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>دوربین تور مجازی نانومیوز (نسخه نهایی)</title>
+<style>
+  /* ... (استایل‌های قبلی با کمی تغییر برای حالت خطا) ... */
+  body { margin: 0; overflow-x: hidden; background: #000; font-family: Tahoma, sans-serif; color: #fff; }
+  #video-container { position: relative; width: 100vw; height: 100vh; }
+  video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  
+  /* لایه راهنما */
+  #gyro-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; display: flex; justify-content: center; align-items: center; }
+  .target-ring { width: 220px; height: 220px; border: 3px solid rgba(0, 255, 128, 0.2); border-radius: 50%; position: relative; transition: all 0.3s; background: radial-gradient(circle, rgba(0,255,128,0.1) 0%, transparent 70%); }
+  .target-ring.locked { border-color: #00ff80; box-shadow: 0 0 30px #00ff80; transform: scale(1.05); }
+  .crosshair { width: 60px; height: 60px; border: 2px solid rgba(255,255,255,0.6); border-radius: 50%; position: absolute; background: rgba(0,0,0,0.2); }
+  .crosshair::before, .crosshair::after { content: ''; position: absolute; background: #fff; }
+  .crosshair::before { width: 100%; height: 2px; top: 50%; left: 0; }
+  .crosshair::after { width: 2px; height: 100%; left: 50%; top: 0; }
+  
+  #next-target-arrow { position: absolute; color: #ffd700; font-size: 32px; font-weight: bold; text-shadow: 0 0 10px #000; display: none; z-index: 30; }
+  
+  /* وضعیت */
+  #status-bar { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); padding: 15px 25px; border-radius: 25px; text-align: center; z-index: 10; border: 1px solid rgba(255,255,255,0.2); min-width: 200px; }
+  .angle-display { font-size: 24px; font-weight: 900; color: #00ff80; margin: 5px 0; font-family: monospace; }
+  
+  /* کنترل‌ها */
+  #controls { position: absolute; bottom: 30px; left: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 15px; z-index: 20; pointer-events: auto; padding: 0 20px; box-sizing: border-box; }
+  .btn-row { display: flex; gap: 15px; justify-content: center; width: 100%; flex-wrap: wrap; }
+  .btn { background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.3); color: #fff; padding: 14px 28px; border-radius: 35px; font-size: 16px; cursor: pointer; transition: all 0.2s; font-family: inherit; font-weight: bold; box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+  .btn:active { transform: scale(0.95); }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; filter: grayscale(1); }
+  .btn-primary { background: linear-gradient(135deg, #00ff80, #00cc66); color: #00331a; border: none; box-shadow: 0 0 20px rgba(0, 255, 128, 0.4); }
+  .btn-hotspot { background: rgba(255, 215, 0, 0.2); border: 2px solid #ffd700; color: #ffd700; }
+  .btn-finish { background: rgba(255, 100, 100, 0.2); border: 2px solid #ff6464; color: #ff6464; font-size: 14px; padding: 10px 20px; }
+  .btn-retry { background: rgba(255, 165, 0, 0.2); border: 2px solid orange; color: orange; display: none; } /* دکمه تلاش مجدد */
+
+  /* مودال */
+  #modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 100; display: flex; justify-content: center; align-items: center; padding: 20px; }
+  .modal-content { background: linear-gradient(145deg, #1a1a1a, #2a2a2a); padding: 35px; border-radius: 25px; max-width: 420px; width: 100%; text-align: center; border: 1px solid #333; }
+  h2 { margin-top: 0; color: #00ff80; }
+  input, select { width: 100%; padding: 15px; margin: 10px 0; border-radius: 12px; border: 1px solid #444; background: #222; color: #fff; font-family: inherit; box-sizing: border-box; font-size: 16px; outline: none; }
+  input:focus, select:focus { border-color: #00ff80; }
+  .permission-text { font-size: 13px; color: #aaa; margin-top: 20px; line-height: 1.8; text-align: right; background: rgba(255,255,255,0.05); padding: 15px; border-radius: 10px; border-right: 4px solid #00ff80; }
+  
+  /* گالری */
+  #gallery { position: absolute; top: 10px; right: 10px; display: flex; flex-direction: column; gap: 8px; z-index: 15; max-height: 60vh; overflow-y: auto; }
+  .thumb { width: 60px; height: 60px; border: 2px solid #fff; border-radius: 10px; object-fit: cover; box-shadow: 0 2px 10px rgba(0,0,0,0.5); }
+  .thumb.error { border-color: red; filter: grayscale(1); }
+
+  /* پیام نتیجه */
+  #result-modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 200; justify-content: center; align-items: center; flex-direction: column; padding: 20px; text-align: center; }
+  .quality-badge { padding: 10px 20px; border-radius: 20px; font-weight: bold; margin: 10px 0; display: inline-block; }
+  .quality-good { background: #00ff80; color: #000; }
+  .quality-bad { background: #ff4444; color: #fff; }
+  #pano-preview { max-width: 100%; max-height: 50vh; border: 2px solid #fff; border-radius: 10px; margin: 20px 0; box-shadow: 0 0 30px rgba(0,0,0,0.5); }
+</style>
+</head>
+<body>
+
+<!-- مودال شروع -->
+<div id="modal">
+  <div class="modal-content">
+    <h2>📷 تنظیمات تور جدید</h2>
+    <input type="text" id="roomName" placeholder="نام اتاق (مثلاً: آشپزخانه)">
+    <select id="roomType" onchange="updateInfo()">
+      <option value="large">فضای بزرگ / سالن (تا ۱۰ عکس)</option>
+      <option value="small">اتاق کوچک / سرویس (تا ۶ عکس)</option>
+    </select>
+    <div id="roomInfo" style="font-size:12px; color:#aaa; margin-bottom:15px;">۱۰ عکس (هر ۳۶ درجه)</div>
+    <button class="btn btn-primary" onclick="startCamera()" style="width:100%; margin-top:10px;">شروع عکاسی</button>
+    <div class="permission-text">
+      <strong>دسترسی‌ها:</strong><br>
+      📷 دوربین: ثبت تصاویر آگهی و تور.<br>
+      🧭 ژیروسکوپ: محاسبه دقیق زاویه چرخش.
+    </div>
+  </div>
+</div>
+
+<!-- صفحه نتیجه -->
+<div id="result-modal">
+  <h2 id="result-title">نتیجه پردازش</h2>
+  <div id="quality-status"></div>
+  <p id="quality-msg"></p>
+  <img id="pano-preview" alt="پیش‌نمایش">
+  <div class="btn-row">
+    <button class="btn btn-retry" id="retryBtn" onclick="retryRoom()" style="display:inline-block;">🔄 عکاسی مجدد این اتاق</button>
+    <button class="btn btn-primary" onclick="confirmRoom()">✅ تایید و ذخیره</button>
+  </div>
+</div>
+
+<div id="video-container">
+  <video id="video" autoplay playsinline muted></video>
+  <div id="gyro-overlay">
+    <div class="target-ring" id="targetRing"><div class="crosshair"></div></div>
+    <div id="next-target-arrow">➤</div>
+  </div>
+  <div id="status-bar">
+    <div id="instruction">گوشی را بچرخانید...</div>
+    <div class="angle-display" id="angleDisplay">۰°</div>
+    <div style="font-size:13px; color:#ccc; margin-top:5px;">عکس: <span id="count">۰</span> / <span id="total">۱۰</span></div>
+  </div>
+  <div id="gallery"></div>
+  <div id="controls">
+    <div class="btn-row">
+      <button class="btn btn-hotspot" onclick="addHotspot()">+ ثبت درِ اتاق بعدی</button>
+      <button class="btn btn-primary" id="shutterBtn" onclick="takePhoto()" disabled>عکاسی خودکار</button>
+    </div>
+    <button class="btn btn-finish" onclick="finishCapture()">✓ پایان و ساخت استوانه</button>
+  </div>
+</div>
+
+<script>
+let video, yaw = 0, targetYaw = 0, photos = [], hotspots = [], isLargeRoom = true, step = 0, totalSteps = 10, currentAngles = [];
+
+function updateInfo() {
+  const type = document.getElementById('roomType').value;
+  isLargeRoom = (type === 'large');
+  totalSteps = isLargeRoom ? 10 : 6;
+  document.getElementById('roomInfo').innerText = isLargeRoom ? "۱۰ عکس (هر ۳۶ درجه)" : "۶ عکس (هر ۶۰ درجه)";
+  document.getElementById('total').innerText = totalSteps;
+  currentAngles = Array.from({length: totalSteps}, (_, i) => i * (360/totalSteps));
+}
+
+async function startCamera() {
+  if(!document.getElementById('roomName').value) return alert('نام اتاق را وارد کنید');
+  updateInfo();
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 } }, audio: false });
+    video = document.getElementById('video');
+    video.srcObject = stream;
+    
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const p = await DeviceOrientationEvent.requestPermission();
+      if(p==='granted') window.addEventListener('deviceorientation', handleOrientation);
+      else alert('دسترسی ژیروسکوپ رد شد.');
+    } else {
+      window.addEventListener('deviceorientation', handleOrientation);
+    }
+    document.getElementById('modal').style.display = 'none';
+    updateTarget();
+  } catch(e) { alert('خطا: ' + e.message); }
+}
+
+function handleOrientation(event) {
+  let h = event.webkitCompassHeading || Math.abs(event.alpha - 360);
+  if(!h && event.alpha) h = (360 - event.alpha) % 360;
+  yaw = h;
+  document.getElementById('angleDisplay').innerText = Math.round(yaw) + '°';
+  const diff = Math.abs(normalizeAngle(yaw - targetYaw));
+  const ring = document.getElementById('targetRing');
+  
+  if(diff < 8) {
+    if(!ring.classList.contains('locked')) {
+      ring.classList.add('locked');
+      document.getElementById('instruction').innerText = 'ثابت نگه دارید...';
+      document.getElementById('shutterBtn').disabled = false;
+      setTimeout(() => {
+        if(Math.abs(normalizeAngle(yaw - targetYaw)) < 8 && !photos.some(p => Math.abs(normalizeAngle(p.yaw-yaw))<5)) takePhoto();
+      }, 1500);
+    }
+  } else {
+    ring.classList.remove('locked');
+    document.getElementById('instruction').innerText = 'به سمت دایره زرد بچرخید';
+    document.getElementById('shutterBtn').disabled = true;
+    showArrow(diff, yaw > targetYaw);
+  }
+}
+
+function normalizeAngle(a) { a %= 360; return a > 180 ? a-360 : a < -180 ? a+360 : a; }
+function showArrow(d, r) {
+  const arr = document.getElementById('next-target-arrow');
+  arr.style.display = 'block';
+  arr.style.transform = `translate(${r?-100:100}px,0) rotate(${r?-90:90}deg)`;
+}
+
+function updateTarget() {
+  if(step >= totalSteps) {
+    document.getElementById('instruction').innerText = 'چرخش کامل شد!';
+    document.getElementById('targetRing').style.display = 'none';
+    document.getElementById('next-target-arrow').style.display = 'none';
+    return;
+  }
+  targetYaw = currentAngles[step];
+  document.getElementById('next-target-arrow').style.display = 'none';
+}
+
+function takePhoto() {
+  if(!video) return;
+  document.getElementById('shutterBtn').disabled = true;
+  document.getElementById('targetRing').classList.remove('locked');
+  const c = document.createElement('canvas');
+  c.width = video.videoWidth; c.height = video.videoHeight;
+  const ctx = c.getContext('2d');
+  ctx.translate(c.width, 0); ctx.scale(-1, 1);
+  ctx.drawImage(video, 0, 0);
+  photos.push({ yaw: yaw, data: c.toDataURL('image/jpeg', 0.9) });
+  const img = document.createElement('img'); img.src = photos[photos.length-1].data; img.className = 'thumb';
+  document.getElementById('gallery').appendChild(img);
+  document.getElementById('count').innerText = photos.length;
+  step++;
+  if(navigator.vibrate) navigator.vibrate(50);
+  updateTarget();
+}
+
+function addHotspot() {
+  const l = prompt('نام فضای مقابل؟');
+  if(l) { hotspots.push({yaw:yaw, label:l}); alert('ثبت شد: '+l); }
+}
+
+async function finishCapture() {
+  if(photos.length < 3 && !confirm('کمتر از ۳ عکس! ادامه می‌دهید؟')) return;
+  
+  document.getElementById('controls').style.display = 'none';
+  document.getElementById('status-bar').innerHTML = '<h3>در حال ارسال به سرور و ساخت...</h3>';
+  
+  // ارسال به سرور
+  const formData = new FormData();
+  formData.append('room_name', document.getElementById('roomName').value);
+  formData.append('room_type', isLargeRoom?'large':'small');
+  photos.forEach((p, i) => formData.append(`photo_${i}`, p.data));
+  formData.append('hotspots', JSON.stringify(hotspots));
+
+  try {
+    const res = await fetch('/api/build_tour', { method: 'POST', body: formData });
+    const data = await res.json();
+    
+    // نمایش نتیجه
+    document.getElementById('result-modal').style.display = 'flex';
+    document.getElementById('pano-preview').src = 'data:image/jpeg;base64,' + btoa(String.fromCharCode.apply(null, new Uint8Array(data.pano_bytes)));
+    
+    const q = data.quality; // { score: 0-100, issues: ['dark', 'white', 'tear'] }
+    const statusDiv = document.getElementById('quality-status');
+    const msgDiv = document.getElementById('quality-msg');
+    
+    if(q.score > 80 && q.issues.length === 0) {
+      statusDiv.innerHTML = '<span class="quality-badge quality-good">کیفیت عالی ✓</span>';
+      msgDiv.innerText = 'تصویر بدون نقص است.';
+      document.getElementById('retryBtn').style.display = 'none';
+    } else {
+      statusDiv.innerHTML = '<span class="quality-badge quality-bad">نیاز به اصلاح ⚠</span>';
+      msgDiv.innerText = 'مشکلات شناسایی شده: ' + (q.issues.join('، ') || 'کیفیت پایین') + '. پیشنهاد می‌شود مجدد عکس بگیرید.';
+      document.getElementById('retryBtn').style.display = 'inline-block';
+    }
+    
+    // ذخیره موقت برای تایید نهایی
+    window.lastTourData = data; 
+
+  } catch(e) {
+    alert('خطا در ارتباط با سرور: ' + e);
+    location.reload();
+  }
+}
+
+function retryRoom() {
+  document.getElementById('result-modal').style.display = 'none';
+  document.getElementById('controls').style.display = 'flex';
+  document.getElementById('status-bar').innerHTML = '<div id="instruction">گوشی را بچرخانید...</div><div class="angle-display" id="angleDisplay">۰°</div><div style="font-size:13px; color:#ccc; margin-top:5px;">عکس: <span id="count">۰</span> / <span id="total">۱۰</span></div>';
+  document.getElementById('gallery').innerHTML = '';
+  document.getElementById('targetRing').style.display = 'flex';
+  photos = []; step = 0;
+  document.getElementById('count').innerText = '۰';
+  updateTarget();
+}
+
+function confirmRoom() {
+  alert('اتاق تایید و ذخیره شد.');
+  // اینجا باید به لیست اتاق‌ها اضافه شود یا به صفحه بعد رفت
+  location.reload(); 
+}
+</script>
+</body>
+</html>
