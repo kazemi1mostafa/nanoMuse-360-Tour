@@ -307,7 +307,7 @@ function render() {
 
   if (step < angles.length) {
     const target = angles[step];
-    document.getElementById('targetInfo').innerText = 'هدف: ' + Math.round(target) + '°';
+    // document.getElementById('targetInfo').innerText = 'هدف: ' + Math.round(target) + '°';
     
     const diff = normalizeAngle(target - yaw);
     const absDiff = Math.abs(diff);
@@ -386,10 +386,24 @@ function resetGyro() {
   if (navigator.vibrate) navigator.vibrate(30);
 }
 
+let baseYaw = 0; // زاویه مبنا (اولین جهت گوشی)
+
 async function initApp() {
   shotsNeeded = (document.getElementById('size').value === 'small') ? 6 : 10;
-  angles = Array.from({ length: shotsNeeded }, (_, i) => i * (360 / shotsNeeded));
+  const stepAngle = 360 / shotsNeeded;
+  
+  // صبر می‌کنیم تا اولین خوانش ژیروسکوپ بیاید
+  await new Promise(r => setTimeout(r, 300));
+  baseYaw = currentYaw(); // ذخیره زاویه اولیه به عنوان "صفر"
+  
+  // ساخت زوایا نسبت به نقطه شروع (نه شمال مغناطیسی!)
+  angles = Array.from({ length: shotsNeeded }, (_, i) => {
+    let target = (baseYaw + i * stepAngle) % 360;
+    return target < 0 ? target + 360 : target;
+  });
+  
   document.getElementById('total').innerText = shotsNeeded;
+  document.getElementById('targetInfo').innerText = 'هدف: ' + Math.round(angles[0]) + '°';
 
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
