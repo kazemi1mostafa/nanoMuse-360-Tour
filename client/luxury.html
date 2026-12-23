@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>آقای املاک | تور مجازی لاکچری</title>
+<style>
+  @font-face { font-family: 'Vazir'; src: local('Tahoma'); } /* Fallback */
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  
+  body { 
+    overflow: hidden; background: #050505; font-family: 'Vazir', Tahoma, sans-serif; color: #fff; 
+    touch-action: none;
+  }
+
+  /* --- پس‌زمینه لوکس --- */
+  #bg-overlay {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background: radial-gradient(circle at center, rgba(20,20,20,0.4) 0%, rgba(0,0,0,0.85) 100%);
+  }
+
+  /* --- مودال شروع (شیشه‌ای) --- */
+  #setup {
+    position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.6); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+  }
+  .glass-panel {
+    width: 90%; max-width: 360px; padding: 30px 20px; border-radius: 24px;
+    background: linear-gradient(135deg, rgba(30,30,30,0.7), rgba(10,10,10,0.9));
+    border: 1px solid rgba(212, 175, 55, 0.3);
+    box-shadow: 0 20px 50px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.05);
+    text-align: center; color: #e0e0e0;
+  }
+  .brand-title { font-size: 26px; font-weight: 900; color: #d4af37; margin-bottom: 8px; letter-spacing: 0.5px; text-shadow: 0 2px 10px rgba(212,175,55,0.3); }
+  .brand-sub { font-size: 13px; color: #aaa; line-height: 1.7; margin-bottom: 20px; }
+  
+  select, .btn-glass {
+    width: 100%; padding: 14px; border-radius: 16px; font-family: inherit; font-size: 15px;
+    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #fff;
+    margin-bottom: 12px; outline: none; transition: all 0.3s;
+  }
+  select:focus, .btn-glass:focus { border-color: #d4af37; background: rgba(255,255,255,0.08); }
+  
+  .btn-primary {
+    background: linear-gradient(135deg, #d4af37, #aa8c2c); color: #000; font-weight: 800; border: none;
+    box-shadow: 0 4px 15px rgba(212,175,55,0.4); transform: translateY(0);
+  }
+  .btn-primary:active { transform: scale(0.96); }
+
+  /* --- بوم نقاشی --- */
+  canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+  video { display: none; }
+
+  /* --- نوار بالای صفحه (قطب‌نما) --- */
+  #compass-bar {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 20;
+    display: flex; align-items: center; gap: 12px;
+    padding: 8px 16px; border-radius: 20px;
+    background: rgba(10,10,10,0.65); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(212,175,55,0.25);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+  #gyroAngle { font-size: 24px; font-weight: 800; color: #00ff88; font-variant-numeric: tabular-nums; text-shadow: 0 0 10px rgba(0,255,136,0.4); }
+  .btn-reset {
+    background: rgba(212,175,55,0.15); border: 1px solid rgba(212,175,55,0.4); color: #d4af37;
+    padding: 6px 12px; border-radius: 12px; font-size: 12px; cursor: pointer; font-family: inherit;
+    transition: all 0.2s;
+  }
+  .btn-reset:active { background: rgba(212,175,55,0.4); color: #000; }
+
+  /* --- وضعیت پایین (شناور) --- */
+  #status-float {
+    position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); z-index: 20;
+    text-align: center; min-width: 180px;
+    padding: 12px 20px; border-radius: 18px;
+    background: rgba(10,10,10,0.6); backdrop-filter: blur(10px);
+    border: 1px solid rgba(255,255,255,0.1);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  #instruction { font-size: 13px; color: #ffd700; font-weight: bold; margin-bottom: 4px; }
+  #targetInfo { font-size: 12px; color: #00ff88; font-family: monospace; }
+  #counter { font-size: 11px; color: #888; margin-top: 6px; }
+
+  /* --- گالری تصاویر --- */
+  #gallery {
+    position: fixed; top: 80px; right: 12px; z-index: 15;
+    display: flex; flex-direction: column; gap: 8px; max-height: 40vh; overflow-y: auto;
+  }
+  .thumb {
+    width: 50px; height: 50px; border-radius: 12px; border: 2px solid rgba(212,175,55,0.6);
+    object-fit: cover; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+    transition: transform 0.2s;
+  }
+  .thumb:active { transform: scale(0.9); }
+
+  /* --- کنترل‌های پایین --- */
+  #controls {
+    position: fixed; bottom: 20px; left: 0; width: 100%; z-index: 30;
+    display: flex; justify-content: center; gap: 12px; padding: 0 16px;
+  }
+  .ctrl-btn {
+    flex: 1; max-width: 140px; padding: 14px; border-radius: 16px;
+    font-family: inherit; font-size: 13px; font-weight: bold; cursor: pointer;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.15);
+    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    transition: transform 0.15s, filter 0.2s;
+    color: #fff; background: rgba(30,30,30,0.6);
+  }
+  .ctrl-btn:active { transform: scale(0.94); }
+  
+  .btn-hot { border-color: #d4af37; color: #ffd700; background: rgba(212,175,55,0.1); }
+  .btn-shot { border-color: #00ff88; color: #00ff88; background: rgba(0,255,136,0.1); }
+  .btn-fin { border-color: #ff4444; color: #ff6b6b; background: rgba(255,68,68,0.1); }
+
+</style>
+</head>
+<body>
+
+<!-- پس‌زمینه -->
+<div id="bg-overlay"></div>
+
+<!-- مودال شروع -->
+<div id="setup">
+  <div class="glass-panel">
+    <div class="brand-title">آقای املاک ۳۶۰</div>
+    <div class="brand-sub">تجربه‌ای لوکس از ثبت ملک.<br>گوشی را بچرخانید تا دایره طلایی روی نشانگر بنشیند.</div>
+    
+    <select id="size">
+      <option value="large">فضای بزرگ (۱۰ عکس)</option>
+      <option value="small">اتاق کوچک (۶ عکس)</option>
+    </select>
+    
+    <button class="btn-glass btn-primary" onclick="initApp()">شروع عکاسی</button>
+    
+    <div style="font-size:11px; color:#666; margin-top:15px; line-height:1.6;">
+      📷 دوربین با کیفیت بالا<br>
+      🧭 ژیروسکوپ دقیق
+    </div>
+  </div>
+</div>
+
+<!-- بوم و ویدیو -->
+<canvas id="cv"></canvas>
+<video id="video" autoplay playsinline muted></video>
+
+<!-- نوار بالا -->
+<div id="compass-bar">
+  <div id="gyroAngle">۰°</div>
+  <button class="btn-reset" onclick="resetGyro()">⦿ صفر</button>
+</div>
+
+<!-- وضعیت شناور -->
+<div id="status-float">
+  <div id="instruction">در حال چرخش...</div>
+  <div id="targetInfo">هدف: ۰°</div>
+  <div id="counter">عکس: <span id="count">۰</span> / <span id="total">۱۰</span></div>
+</div>
+
+<!-- گالری -->
+<div id="gallery"></div>
+
+<!-- کنترل‌ها -->
+<div id="controls">
+  <button class="ctrl-btn btn-hot" onclick="addHotspot()">+ در اتاق</button>
+  <button class="ctrl-btn btn-shot" onclick="takeShot(false)">عکاسی</button>
+  <button class="ctrl-btn btn-fin" onclick="finish()">پایان</button>
+</div>
+
+<script>
+const video = document.getElementById('video');
+const cvs = document.getElementById('cv');
+const ctx = cvs.getContext('2d');
+
+let rawYaw = 0, yawOffset = 0, yaw = 0;
+let step = 0, angles = [], shots = [], shotsNeeded = 10, hotspots = [];
+let cooldown = false;
+let isAlignedNow = false;
+
+// تنظیمات گرافیکی
+const RADIUS = 55; // شعاع دایره
+const LINE_W = 6;  // ضخامت خط
+
+function normalizeAngle(a) { a = a % 360; return a > 180 ? a - 360 : (a < -180 ? a + 360 : a); }
+function currentYaw() { let v = (rawYaw + yawOffset) % 360; return v < 0 ? v + 360 : v; }
+
+// رسم دایره لوکس با هاله
+function drawLuxCircle(cx, cy, color, dashed, pulse) {
+  ctx.save();
+  
+  // هاله خارجی (Glow)
+  const glow = ctx.createRadialGradient(cx, cy, RADIUS * 0.8, cx, cy, RADIUS * 1.6);
+  glow.addColorStop(0, toRgba(color, 0.25));
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath(); ctx.arc(cx, cy, RADIUS * 1.6, 0, Math.PI*2); ctx.fill();
+
+  // دایره اصلی
+  ctx.beginPath();
+  ctx.arc(cx, cy, RADIUS, 0, Math.PI * 2);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = dashed ? 4 : 5;
+  ctx.setLineDash(dashed ? [10, 8] : []);
+  ctx.lineCap = 'round';
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // نقطه مرکز (Jewel)
+  const jewel = ctx.createRadialGradient(cx, cy, 0, cx, cy, 8);
+  jewel.addColorStop(0, '#fff');
+  jewel.addColorStop(0.4, color);
+  jewel.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = jewel;
+  ctx.beginPath(); ctx.arc(cx, cy, 8, 0, Math.PI*2); ctx.fill();
+
+  // خطوط تزئینی (Crosshair)
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.6;
+  [[-1,0],[1,0],[0,-1],[0,1]].forEach(([dx,dy]) => {
+    ctx.beginPath();
+    ctx.moveTo(cx + dx*(RADIUS*0.6), cy + dy*(RADIUS*0.6));
+    ctx.lineTo(cx + dx*(RADIUS*1.2), cy + dy*(RADIUS*1.2));
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+// ---- رنگ‌ساز مقاوم: هر ورودی را به rgba سالم تبدیل می‌کند ----
+function toRgba(color, alpha) {
+  alpha = (typeof alpha === 'number') ? alpha : 1;
+  if (!color) return 'rgba(255,255,255,' + alpha + ')';
+  var c = String(color).trim();
+
+  // اگر همین حالا rgba/rgb است → فقط آلفا را عوض کن
+  var m = c.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/i);
+  if (m) {
+    return 'rgba(' + m[1] + ',' + m[2] + ',' + m[3] + ',' + alpha + ')';
+  }
+
+  // #rrggbb یا #rgb
+  m = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (m) {
+    var hex = m[1];
+    if (hex.length === 3) {
+      hex = hex[0]+hex[0] + hex[1]+hex[1] + hex[2]+hex[2];
+    }
+    var r = parseInt(hex.substr(0,2),16);
+    var g = parseInt(hex.substr(2,2),16);
+    var b = parseInt(hex.substr(4,2),16);
+    if (isNaN(r)||isNaN(g)||isNaN(b)) return 'rgba(255,255,255,' + alpha + ')';
+    return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+  }
+
+  // نام رنگ‌های استاندارد
+  var named = {
+    white:[255,255,255], black:[0,0,0], red:[255,0,0],
+    gold:[212,175,55], green:[0,255,136], yellow:[255,215,0]
+  };
+  var k = c.toLowerCase();
+  if (named[k]) {
+    var p = named[k];
+    return 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + alpha + ')';
+  }
+
+  return 'rgba(255,255,255,' + alpha + ')';
+}
+// سازگاری با نام قبلی
+function hexToRgba(hex, alpha) { return toRgba(hex, alpha); }
+
+// رسم فلش متحرک
+function drawArrow(x, y, dir, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  ctx.moveTo(x - dir*12, y - 10);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x - dir*12, y + 10);
+  ctx.strokeStyle = '#ffd700';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.restore();
+}
+
+function render() {
+  // پاک کردن صفحه
+  ctx.clearRect(0, 0, cvs.width, cvs.height);
+
+  // رسم تصویر دوربین (آینه‌ای)
+  if (video.readyState >= 2) {
+    ctx.save();
+    ctx.translate(cvs.width, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(video, 0, 0, cvs.width, cvs.height);
+    ctx.restore();
+  }
+
+  yaw = currentYaw();
+  document.getElementById('gyroAngle').innerText = Math.round(yaw) + '°';
+
+  const cx = cvs.width / 2, cy = cvs.height / 2;
+  let targetColor = '#d4af37'; // طلایی پیش‌فرض
+  let lineColor = 'rgba(255, 60, 60, 0.8)'; // قرمز پیش‌فرض
+
+  if (step < angles.length) {
+    const target = angles[step];
+    document.getElementById('targetInfo').innerText = 'هدف: ' + Math.round(target) + '°';
+    
+    const diff = normalizeAngle(target - yaw);
+    const absDiff = Math.abs(diff);
+    isAlignedNow = (absDiff < 7); // آستانه قفل
+
+    // محاسبه موقعیت دایره هدف
+    const maxDist = cvs.width * 0.28;
+    const offsetX = (Math.max(-180, Math.min(180, diff)) / 180) * maxDist;
+    const tx = cx + offsetX, ty = cy;
+
+    // تغییر رنگ در صورت قفل شدن
+    if (isAlignedNow) {
+      targetColor = '#00ff88'; // سبز زمردی
+      lineColor = 'rgba(0, 255, 136, 0.8)';
+      document.getElementById('instruction').innerText = '✓ ثابت نگه دارید';
+      document.getElementById('instruction').style.color = '#00ff88';
+      
+      // عکاسی خودکار
+      if (!cooldown) {
+        cooldown = true;
+        setTimeout(() => {
+          if (Math.abs(normalizeAngle(target - currentYaw())) < 7) takeShot(true);
+          cooldown = false;
+        }, 800);
+      }
+    } else {
+      document.getElementById('instruction').innerText = 'به سمت دایره طلایی بچرخید';
+      document.getElementById('instruction').style.color = '#ffd700';
+    }
+
+    // رسم خط اتصال (گرادیانت)
+    if (Math.abs(tx - cx) > 10) {
+      const grad = ctx.createLinearGradient(cx, cy, tx, ty);
+      grad.addColorStop(0, isAlignedNow ? 'rgba(0,255,136,0.9)' : 'rgba(255,60,60,0.8)');
+      grad.addColorStop(1, isAlignedNow ? 'rgba(0,255,136,0.3)' : 'rgba(212,175,55,0.6)');
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(tx, ty);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = LINE_W;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // انیمیشن فلش‌ها (فقط وقتی قفل نیست)
+      if (!isAlignedNow) {
+        const dir = tx > cx ? 1 : -1;
+        const span = Math.abs(tx - cx) - RADIUS * 1.5;
+        const time = performance.now() / 600;
+        for (let i = 0; i < 3; i++) {
+          const t = ((i / 3) + (time % 1)) % 1;
+          const ax = cx + dir * (RADIUS * 0.8 + span * t);
+          const alpha = Math.sin(t * Math.PI) * 0.8; // محو شدگی
+          drawArrow(ax, cy, dir, alpha);
+        }
+      }
+    }
+
+    // رسم دایره هدف
+    drawLuxCircle(tx, ty, targetColor, !isAlignedNow, isAlignedNow);
+  }
+
+  // رسم دایره دوربین (مرکز)
+  drawLuxCircle(cx, cy, isAlignedNow ? '#00ff88' : 'rgba(255,255,255,0.9)', false, false);
+
+  requestAnimationFrame(render);
+}
+
+function onOrientation(e) {
+  let h = e.webkitCompassHeading || Math.abs(e.alpha - 360);
+  if (!h && e.alpha) h = (360 - e.alpha) % 360;
+  rawYaw = h;
+}
+
+function resetGyro() {
+  yawOffset = (yawOffset - currentYaw() + 360) % 360;
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+
+async function initApp() {
+  shotsNeeded = (document.getElementById('size').value === 'small') ? 6 : 10;
+  angles = Array.from({ length: shotsNeeded }, (_, i) => i * (360 / shotsNeeded));
+  document.getElementById('total').innerText = shotsNeeded;
+
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+    });
+    video.srcObject = stream;
+    await video.play();
+    
+    // تنظیم اندازه بوم
+    cvs.width = window.innerWidth;
+    cvs.height = window.innerHeight;
+
+    // درخواست دسترسی ژیروسکوپ (iOS)
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const p = await DeviceOrientationEvent.requestPermission();
+      if (p !== 'granted') { alert('دسترسی ژیروسکوپ لازم است.'); return; }
+    }
+    window.addEventListener('deviceorientation', onOrientation);
+
+    document.getElementById('setup').style.display = 'none';
+    render();
+  } catch (err) {
+    alert('خطا در دسترسی به دوربین: ' + err.message);
+  }
+}
+
+function takeShot(auto) {
+  if (step >= angles.length) return;
+  if (video.readyState < 2) return;
+
+  const c = document.createElement('canvas');
+  c.width = cvs.width; c.height = cvs.height;
+  const ct = c.getContext('2d');
+  ct.save();
+  ct.translate(c.width, 0);
+  ct.scale(-1, 1);
+  ct.drawImage(video, 0, 0, c.width, c.height);
+  ct.restore();
+
+  const data = c.toDataURL('image/jpeg', 0.92); // کیفیت بالا
+  shots.push({ yaw: currentYaw(), data });
+
+  const img = document.createElement('img');
+  img.src = data;
+  img.className = 'thumb';
+  document.getElementById('gallery').appendChild(img);
+
+  step++;
+  document.getElementById('count').innerText = shots.length;
+  
+  if (step >= angles.length) {
+    document.getElementById('instruction').innerText = '✅ تکمیل شد';
+    document.getElementById('targetInfo').innerText = '';
+  } else {
+    document.getElementById('targetInfo').innerText = 'هدف بعدی: ' + Math.round(angles[step]) + '°';
+  }
+
+  if (navigator.vibrate) navigator.vibrate(50);
+}
+
+function addHotspot() {
+  const l = prompt('نام فضای مقابل؟');
+  if (l) {
+    hotspots.push({ yaw: currentYaw(), label: l });
+    alert('ثبت شد: ' + l);
+  }
+}
+
+function finish() {
+  alert(`پایان تست.
+عکس: ${shots.length}
+هات‌اسپات: ${hotspots.length}`);
+  location.reload();
+}
+</script>
+</body>
+</html>
